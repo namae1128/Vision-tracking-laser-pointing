@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.ppk
+id_rsa*
+id_ed25519*
+secrets/
+private/
+
+# Local configuration
+config/local.yaml
+config/local.yml
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Video files
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# Machine learning model weights
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.engine
+
+# Temporary files
+*.tmp
+*.bak
+temp/
