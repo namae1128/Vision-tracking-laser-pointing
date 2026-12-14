@@ -1,0 +1,397 @@
+# Raspberry Pi 4 baseline - 2026-12-14
+# Terminal user/host prompt removed for public repository.
+
+$ dpkg --print-architecture
+getconf LONG_BIT
+python3 -c "import struct; print(struct.calcsize('P') * 8)"
+arm64
+64
+64
+$ python3 --version
+python3 -m pip --version
+Python 3.13.5
+pip 25.1.1 from /usr/lib/python3/dist-packages/pip (python 3.13)
+$ python3 -m pip list
+Package                      Version
+---------------------------- ---------
+apt-listchanges              4.8
+arrow                        1.3.0
+astroid                      3.3.8
+asttokens                    3.0.0
+attrs                        25.3.0
+autocommand                  2.2.2
+av                           14.2.0
+babel                        2.17.0
+bcrypt                       4.2.0
+beautifulsoup4               4.13.4
+blinker                      1.9.0
+certifi                      2025.1.31
+chardet                      5.2.0
+charset-normalizer           3.4.2
+cloud-init                   25.2
+colorzero                    2.0
+configobj                    5.0.9
+cryptography                 43.0.0
+cssselect                    1.3.0
+cupshelpers                  1.0
+dbus-python                  1.4.0
+dill                         0.4.0
+distro                       1.9.0
+docutils                     0.21.2
+fqdn                         1.5.1
+freetype-py                  2.5.1
+gpiod                        2.2.0
+gpiozero                     2.0.1
+html5lib-modern              1.2
+idna                         3.10
+inflect                      7.3.1
+isoduration                  20.11.0
+isort                        6.0.1
+jaraco.context               6.0.1
+jaraco.functools             4.1.0
+jaraco.text                  4.0.0
+jedi                         0.19.1
+Jinja2                       3.1.6
+jsonpatch                    1.32
+jsonpointer                  2.4
+jsonschema                   4.19.2
+jsonschema-specifications    2023.12.1
+lgpio                        0.2.2.0
+libarchive-c                 5.1
+libevdev                     0.11
+linkify-it-py                2.0.3
+logilab-common               2.1.0
+lxml                         5.4.0
+markdown-it-py               3.0.0
+MarkupSafe                   2.1.5
+mccabe                       0.7.0
+mdurl                        0.1.2
+meson                        1.7.0
+more-itertools               10.7.0
+mypy                         1.15.0
+mypy-extensions              1.0.0
+numpy                        2.2.4
+oauthlib                     3.2.2
+olefile                      0.47
+OpenEXR                      1.3.10
+orjson                       3.10.7
+packaging                    25.0
+parso                        0.8.4
+pexpect                      4.9.0
+pgzero                       1.2.1
+picamera2                    0.3.39
+pidng                        4.0.9
+piexif                       1.1.3
+pillow                       11.1.0
+pip                          25.1.1
+platformdirs                 4.3.7
+psutil                       7.0.0
+ptyprocess                   0.7.0
+pycairo                      1.27.0
+pycryptodomex                3.20.0
+pycups                       2.0.4
+pygame                       2.6.1
+Pygments                     2.18.0
+PyGObject                    3.50.0
+PyJWT                        2.10.1
+pylint                       3.3.4
+PyOpenGL                     3.1.9
+PyQt5                        5.15.11
+PyQt5_sip                    12.17.0
+pyserial                     3.5
+pysmbc                       1.0.25.1
+python-apt                   3.0.0
+python-dateutil              2.9.0
+pyudev                       0.24.3
+PyYAML                       6.0.2
+referencing                  0.36.2
+reportlab                    4.3.1
+requests                     2.32.3
+rfc3339-validator            0.1.4
+rfc3986-validator            0.1.1
+rfc3987                      1.3.8
+rich                         13.9.4
+rlPyCairo                    0.3.0
+roman                        5.0
+rpds-py                      0.21.0
+rpi-keyboard-config          1.0
+rpi-lgpio                    0.6
+RTIMULib                     7.2.1
+Send2Trash                   1.8.3
+sense-hat                    2.6.1
+setuptools                   78.1.1
+simplejpeg                   1.8.1
+smbus                        1.1
+smbus2                       0.4.3
+soupsieve                    2.7
+spidev                       3.6
+ssh-import-id                5.10
+thonny                       4.1.7
+tomlkit                      0.13.2
+tqdm                         4.67.1
+typeguard                    4.4.2
+types-aiofiles               24.1
+types-antlr4-python3-runtime 4.13
+types-assertpy               1.1
+types-atheris                2.3
+types-aws-xray-sdk           2.14
+types-beautifulsoup4         4.12
+types-bleach                 6.2
+types-boltons                24.1
+types-braintree              4.31
+types-cachetools             5.5
+types-caldav                 1.3
+types-capturer               3.0
+types-cffi                   1.16
+types-chevron                0.14
+types-click-default-group    1.2
+types-click-spinner          0.1
+types-colorama               0.4
+types-commonmark             0.9
+types-console-menu           0.8
+types-corus                  0.10
+types-croniter               5.0.1
+types-dateparser             1.2
+types-decorator              5.1
+types-defusedxml             0.7
+types-Deprecated             1.2.15
+types-docker                 7.1
+types-dockerfile-parse       2.0
+types-docutils               0.21
+types-editdistance           0.8
+types-entrypoints            0.4
+types-ExifRead               3.0
+types-fanstatic              1.4
+types-first                  2.0
+types-flake8                 7.1
+types-flake8-bugbear         24.12.12
+types-flake8-builtins        2.5
+types-flake8-docstrings      1.7
+types-flake8-rst-docstrings  0.3
+types-flake8-simplify        0.21
+types-flake8-typing-imports  1.16
+types-Flask-Cors             5.0
+types-Flask-Migrate          4.0
+types-Flask-SocketIO         5.4
+types-fpdf2                  2.8.2
+types-gdb                    15.0
+types-gevent                 24.11
+types-google-cloud-ndb       2.3
+types-greenlet               3.1
+types-hdbcli                 2.23
+types-html5lib               1.1
+types-httplib2               0.22
+types-humanfriendly          10.0
+types-hvac                   2.3
+types-ibm-db                 3.2.4
+types-icalendar              6.1
+types-influxdb-client        1.45
+types-inifile                0.4
+types-JACK-Client            0.5
+types-Jetson.GPIO            2.1
+types-jmespath               1.0
+types-jsonschema             4.23
+types-jwcrypto               1.5
+types-keyboard               0.13
+types-ldap3                  2.9
+types-libsass                0.23
+types-lupa                   2.2
+types-lzstring               1.0
+types-m3u8                   6.0
+types-Markdown               3.7
+types-mock                   5.1
+types-mypy-extensions        1.0
+types-mysqlclient            2.2
+types-nanoid                 2.0.0
+types-netaddr                1.3
+types-netifaces              0.11
+types-networkx               3.4.2
+types-oauthlib               3.2
+types-objgraph               3.6
+types-olefile                0.47
+types-openpyxl               3.1.5
+types-opentracing            2.4
+types-paramiko               3.5
+types-parsimonious           0.10
+types-passlib                1.7
+types-passpy                 1.0
+types-peewee                 3.17.8
+types-pep8-naming            0.14
+types-pexpect                4.9
+types-pika-ts                1.3
+types-polib                  1.2
+types-portpicker             1.6
+types-protobuf               5.29.1
+types-psutil                 6.1
+types-psycopg2               2.9.10
+types-pyasn1                 0.6
+types-pyaudio                0.2
+types-PyAutoGUI              0.9
+types-pycocotools            2.0
+types-pycurl                 7.45.4
+types-pyfarmhash             0.4
+types-pyflakes               3.2
+types-pygit2                 1.15
+types-Pygments               2.18
+types-pyinstaller            6.11
+types-pyjks                  20.0
+types-PyMySQL                1.1
+types-pynput                 1.7.7
+types-pyOpenSSL              24.1
+types-pyRFC3339              2.0.1
+types-PyScreeze              1.0.1
+types-pyserial               3.5
+types-pysftp                 0.2
+types-pytest-lazy-fixture    0.6
+types-python-crontab         3.2
+types-python-datemath        3.0.1
+types-python-dateutil        2.9
+types-python-http-client     3.3.7
+types-python-jenkins         1.8
+types-python-jose            3.3
+types-python-nmap            0.7
+types-python-xlib            0.33
+types-pytz                   2024.2
+types-pywin32                308
+types-pyxdg                  0.28
+types-PyYAML                 6.0
+types-qrbill                 1.1
+types-qrcode                 8.0
+types-regex                  2024.11.6
+types-reportlab              4.2.5
+types-requests               2.32
+types-requests-oauthlib      2.0
+types-retry                  0.9
+types-RPi.GPIO               0.7
+types-s2clientprotocol       5
+types-seaborn                0.13.2
+types-Send2Trash             1.8
+types-setuptools             75.6
+types-shapely                2.0
+types-simplejson             3.19
+types-singledispatch         4.1
+types-six                    1.17
+types-slumber                0.7
+types-str2bool               1.1
+types-tabulate               0.9
+types-tensorflow             2.18.0
+types-TgCrypto               1.2
+types-toml                   0.10
+types-toposort               1.10
+types-tqdm                   4.67
+types-translationstring      1.4
+types-tree-sitter-languages  1.10
+types-ttkthemes              3.2
+types-ujson                  5.10
+types-unidiff                0.7
+types-untangle               1.2
+types-usersettings           1.1
+types-uWSGI                  2.0
+types-vobject                0.9.9
+types-waitress               3.0.1
+types-WebOb                  1.8
+types-whatthepatch           1.0
+types-workalendar            17.0
+types-WTForms                3.2.1
+types-wurlitzer              3.1
+types-xdgenvpy               3.0
+types-xmltodict              0.14
+types-zstd                   1.5
+types-zxcvbn                 4.4
+typing_extensions            4.13.2
+uc-micro-py                  1.0.3
+uritemplate                  4.1.1
+urllib3                      2.3.0
+videodev2                    0.0.4
+webcolors                    1.13
+webencodings                 0.5.1
+wheel                        0.46.1
+zipp                         3.21.0
+$ dpkg -l | grep -Ei \
+'python3-(opencv|numpy|picamera2|libcamera|smbus|gpiozero|lgpio|pip|venv)|rpicam|i2c-tools|v4l-utils'
+ii  i2c-tools                            4.4-2                                arm64        heterogeneous set of I2C tools for Linux
+ii  librpicam-app1:arm64                 1.15.0-1                             arm64        Framework for rpicam-apps camera applications
+ii  python3-gpiozero                     2.0.1-0+rpt1+trixie                  all          Simple API for controlling devices attached to a Pi's GPIO pins
+ii  python3-lgpio                        0.2.2-1~rpt1+trixie                  arm64        Control GPIO pins via gpiochip devices - python3 bindings
+ii  python3-libcamera                    0.8.0+rpt20261104-1                  arm64        complex camera support library (Python bindings)
+ii  python3-numpy                        1:2.2.4+ds-1                         arm64        Python library for numerical computations (Python 3)
+ii  python3-numpy-dev:arm64              1:2.2.4+ds-1                         arm64        Python library for numerical computations (Python 3 headers)
+ii  python3-picamera2                    0.3.39-1                             all          Libcamera based python library
+ii  python3-pip                          25.1.1+dfsg-1+rpt1                   all          Python package installer
+ii  python3-pip-whl                      25.1.1+dfsg-1+rpt1                   all          Python package installer (pip wheel)
+ii  python3-smbus:arm64                  4.4-2                                arm64        Python 3 bindings for Linux SMBus access through i2c-dev
+ii  python3-smbus2                       0.4.3-1                              arm64        another pure Python implementation of the python-smbus package
+ii  python3-venv                         3.13.5-1                             arm64        venv module for python3 (default python3 version)
+ii  rpicam-apps                          1.15.0-1                             all          Camera based applications for Raspberry Pi using the libcamera framework
+ii  rpicam-apps-core                     1.15.0-1                             arm64        Camera based applications for Raspberry Pi using the libcamera framework
+ii  rpicam-apps-encoder:arm64            1.15.0-1                             arm64        Framework for rpicam-apps camera applications
+ii  rpicam-apps-lite                     1.15.0-1                             all          transitional package
+ii  rpicam-apps-opencv-postprocess       1.15.0-1                             arm64        Framework for rpicam-apps camera applications
+ii  rpicam-apps-preview:arm64            1.15.0-1                             arm64        Framework for rpicam-apps camera applications
+ii  v4l-utils                            1.30.1-1                             arm64        Collection of command line video4linux utilities
+$ free -h
+df -h /
+               total        used        free      shared  buff/cache   available
+Mem:           3.7Gi       363Mi       2.7Gi        29Mi       790Mi       3.4Gi
+Swap:          2.0Gi          0B       2.0Gi
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/mmcblk0p2   29G  5.8G   22G  21% /
+$ rpicam-hello --list-cameras
+Available cameras
+-----------------
+0 : imx708 [4608x2592 10-bit RGGB] (/base/soc/i2c0mux/i2c@1/imx708@1a)
+    Modes: 'SRGGB10_CSI2P' : 1536x864 [120.13 fps - (768, 432)/3072x1728 crop]
+                             2304x1296 [56.03 fps - (0, 0)/4608x2592 crop]
+                             4608x2592 [14.35 fps - (0, 0)/4608x2592 crop]
+
+$ v4l2-ctl --list-devices
+bcm2835-codec-decode (platform:bcm2835-codec):
+        /dev/video10
+        /dev/video11
+        /dev/video12
+        /dev/video18
+        /dev/video31
+
+bcm2835-isp (platform:bcm2835-isp):
+        /dev/video13
+        /dev/video14
+        /dev/video15
+        /dev/video16
+        /dev/video20
+        /dev/video21
+        /dev/video22
+        /dev/video23
+        /dev/media0
+        /dev/media2
+
+unicam (platform:fe801000.csi):
+        /dev/video0
+        /dev/video1
+        /dev/media4
+
+rpi-hevc-dec (platform:rpi-hevc-dec):
+        /dev/video19
+        /dev/media1
+
+bcm2835-codec (vchiq:bcm2835-codec):
+        /dev/media3
+$ lsusb
+Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 001 Device 002: ID 2109:3431 VIA Labs, Inc. Hub
+Bus 002 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+$ grep -n i2c /boot/firmware/config.txt
+
+ls -l /dev/i2c-*
+
+i2cdetect -l
+6:#dtparam=i2c_arm=on
+crw-rw---- 1 root i2c 89,  0 Dec 14 13:19 /dev/i2c-0
+crw-rw---- 1 root i2c 89, 10 Dec 14 13:19 /dev/i2c-10
+crw-rw---- 1 root i2c 89, 20 Dec 14 13:19 /dev/i2c-20
+crw-rw---- 1 root i2c 89, 21 Dec 14 13:19 /dev/i2c-21
+crw-rw---- 1 root i2c 89, 22 Dec 14 13:19 /dev/i2c-22
+i2c-0   i2c             i2c-22-mux (chan_id 0)                  I2C adapter
+i2c-10  i2c             i2c-22-mux (chan_id 1)                  I2C adapter
+i2c-20  i2c             fef04500.i2c                            I2C adapter
+i2c-21  i2c             fef09500.i2c                            I2C adapter
+i2c-22  i2c             bcm2835 (i2c@7e205000)                  I2C adapter

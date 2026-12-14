@@ -64,7 +64,7 @@ OpenCV 기반 객체 검출과 PID 기반 서보 제어를 적용하여 안정�
 
 ## 5. Software Environment
 
-- Ubuntu
+- Debian 13
 - Python 3
 - OpenCV
 - NumPy

@@ -1,0 +1,18 @@
+galim@rpi4:~ $ ls -l /dev/i2c-*
+
+i2cdetect -l
+
+id
+crw-rw---- 1 root i2c 89,  0 Dec 14 23:42 /dev/i2c-0
+crw-rw---- 1 root i2c 89,  1 Dec 14 23:42 /dev/i2c-1
+crw-rw---- 1 root i2c 89, 10 Dec 14 23:42 /dev/i2c-10
+crw-rw---- 1 root i2c 89, 20 Dec 14 23:42 /dev/i2c-20
+crw-rw---- 1 root i2c 89, 21 Dec 14 23:42 /dev/i2c-21
+crw-rw---- 1 root i2c 89, 22 Dec 14 23:42 /dev/i2c-22
+i2c-0   i2c             i2c-22-mux (chan_id 0)                  I2C adapter
+i2c-1   i2c             bcm2835 (i2c@7e804000)                  I2C adapter
+i2c-10  i2c             i2c-22-mux (chan_id 1)                  I2C adapter
+i2c-20  i2c             fef04500.i2c                            I2C adapter
+i2c-21  i2c             fef09500.i2c                            I2C adapter
+i2c-22  i2c             bcm2835 (i2c@7e205000)                  I2C adapter
+uid=1000(galim) gid=1000(galim) groups=1000(galim),4(adm),20(dialout),24(cdrom),27(sudo),29(audio),44(video),46(plugdev),60(games),100(users),102(netdev),108(lpadmin),986(gpio),988(i2c),989(spi),992(render),996(input)

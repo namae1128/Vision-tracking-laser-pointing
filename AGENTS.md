@@ -10,7 +10,7 @@
 ## 2. Hardware Environment
 
 - Raspberry Pi 4
-- Ubuntu
+- Debian 13
 - Raspberry Pi Camera Module v3
 - PCA9685 PWM Controller
 - Pan/Tilt Servo Motors
