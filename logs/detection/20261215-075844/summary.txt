@@ -1,0 +1,7 @@
+Resolution: 640x480
+Duration: 20.454s
+Total Frames: 602
+Detected Frames: 199
+Detection Rate: 33.06%
+Average FPS: 29.43
+Average Processing Time: 7.571ms
