@@ -1,0 +1,6 @@
+Resolution: 640x480
+Target FPS: 30
+Duration: 10.004s
+Frames: 302
+Measured FPS: 30.19
+Image: logs/camera/python-camera-test.jpg

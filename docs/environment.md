@@ -38,7 +38,7 @@ Last Updated: 2026-12-14
 | Picamera2 | 0.3.39 |
 | libcamera | 0.8.0+rpt20261104-1 |
 | rpicam-apps | 1.15.0-1 |
-| OpenCV | TBD |
+| OpenCV | 4.10.0 |
 | gpiozero | 2.0.1 |
 | lgpio | 0.2.2.0 |
 | smbus2 | 0.4.3 |
@@ -73,7 +73,13 @@ Python 기반 연속 프레임 수신 및 실제 처리 FPS는 추가 검증 예
 | I2C Device | /dev/i2c-1 |
 | SDA | GPIO 2 (Physical Pin 3) |
 | SCL | GPIO 3 (Physical Pin 5) |
-| PCA9685 Address | TBD |
+| PCA9685 Address | 0x40 |
+| PCA9685 MODE1	| 0x11 (Initial State) |
+| Python Camera Streaming |	Passed |
+| Processing Resolution | 640 × 480 |
+| Camera Capture FPS | 30.19 FPS |
+| Python Library Import	| All Passed |
+| PCA9685 Communication | Passed |
 | Pan Servo Channel | TBD |
 | Tilt Servo Channel | TBD |
 | Servo Supply Voltage | TBD |
