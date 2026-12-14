@@ -78,3 +78,76 @@ PCA9685는 I2C Bus 1의 주소 0x40에서 정상 응답하였으며, MODE1 레�
 - HSV Threshold 및 원형도 기반 후보 객체 필터링
 - 영상 처리 성능 측정
 - 서보 모터 개별 제어 검증
+
+---
+
+## STEP 2. OpenCV-Based Ball Detection
+
+- Date: 2026-12-15
+- Status: Baseline Implemented and Tested
+
+### 작업 내용
+
+- OpenCV 기반 형광 노란색 골프공 검출 알고리즘 구현
+- Gaussian Blur를 이용한 영상 노이즈 감소
+- BGR-to-HSV 색 공간 변환
+- HSV Thresholding을 이용한 대상 색상 분리
+- Morphological Opening 및 Closing 적용
+- Contour Area, Circularity 및 Fill Ratio 기반 후보 필터링
+- Minimum Enclosing Circle 기반 객체 중심 및 반경 계산
+- 프레임별 검출 결과 및 처리 시간 CSV 기록
+
+### 알고리즘 설정
+
+| Parameter | Value |
+|---|---|
+| Resolution | 640 × 480 |
+| Target FPS | 30 |
+| HSV Lower | (20, 90, 100) |
+| HSV Upper | (45, 255, 255) |
+| Gaussian Blur | 5 × 5 |
+| Morphology Kernel | 5 × 5 |
+| Minimum Area | 30 px² |
+| Minimum Circularity | 0.55 |
+| Minimum Fill Ratio | 0.55 |
+
+### 실험 결과
+
+| Metric | Result |
+|---|---|
+| Test Duration | 20.454 s |
+| Total Frames | 602 |
+| Detected Frames | 432 |
+| Undetected Frames | 170 |
+| Detection Rate | 71.76% |
+| Average FPS | 29.43 |
+| Average Detection Processing Time | 8.339 ms |
+| Average Circularity | 0.8043 |
+
+### 결과 분석
+
+제공된 검출 결과 이미지에서 형광 노란색 골프공의 외곽선 및 중심 좌표를 정상적으로 추출하였으며, 배경에 포함된 일부 유사 색상 물체는 형태 기반 필터링으로 제외하였다.
+
+Raspberry Pi 4에서 평균 29.43 FPS의 영상 처리 성능과 8.339 ms의 평균 객체 검출 처리 시간을 확인하였다.
+
+전체 프레임 대비 검출 프레임 비율은 71.76%로 측정되었다. 시험 중 카메라 시야 범위를 정확히 파악하지 못한 상태에서 객체를 이동시켰으므로 객체가 시야 밖으로 벗어났을 가능성이 있다. 다만 미검출 구간의 전체 영상이 없어 정확한 원인을 확정하지 못하였다.
+
+따라서 해당 검출률은 객체 검출 정확도와 구분하며, 추후 객체가 시야 내에 존재하는 조건에서 추가 검증이 필요하다.
+
+### 산출물
+
+- src/detector.py
+- tests/test_detection.py
+- detection.csv
+- summary.txt
+- Original captured images
+- HSV mask images
+- Object detection result images
+
+### 다음 작업
+
+- PCA9685 기반 서보 개별 구동 검증
+- 서보 회전 방향 및 기구부 안전 범위 확인
+- 카메라 기반 추적 시스템 구현 검토
+
+---
