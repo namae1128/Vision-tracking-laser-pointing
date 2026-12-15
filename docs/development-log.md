@@ -151,3 +151,57 @@ Raspberry Pi 4에서 평균 29.43 FPS의 영상 처리 성능과 8.339 ms의 평
 - 카메라 기반 추적 시스템 구현 검토
 
 ---
+
+## STEP 3. PCA9685-Based Servo Control
+
+- Date: 2026-12-15
+- Status: In Progress
+
+### 작업 내용
+
+- smbus2 기반 PCA9685 레지스터 직접 제어 구현
+- PWM 주파수 50Hz 설정
+- Pan Servo: Channel 14
+- Tilt Servo: Channel 15
+- 1450~1550µs 펄스 폭 기반 개별 서보 제어 시험
+
+### 발생한 문제
+
+Python 프로그램이 오류 없이 실행되었으나 두 서보 모터 모두 동작하지 않는 문제가 발생하였다.
+
+### 원인 분석
+
+PCA9685의 주요 레지스터를 읽어 소프트웨어 설정 상태를 검증하였다.
+
+| Register | Value | Result |
+|---|---|---|
+| MODE1 | 0x20 | Normal |
+| MODE2 | 0x04 | Normal |
+| PRE_SCALE | 0x79 | Normal |
+| CH14 OFF_L | 0x33 | Normal |
+| CH14 OFF_H | 0x10 | Normal |
+| CH15 OFF_L | 0x33 | Normal |
+| CH15 OFF_H | 0x10 | Normal |
+
+I2C 통신 및 PWM 관련 레지스터 설정에서 이상이 확인되지 않아 하드웨어 전원 공급 경로를 점검하였다.
+
+### 문제 원인 및 해결
+
+MB102 전원 모듈의 출력 극성과 브레드보드 전원 레일의 +, - 표시가 반대로 연결되어 있음을 확인하였다.
+
+전원 모듈의 장착 방향 및 전원 배선을 수정하여 서보 미동작 문제를 해결하였다.
+
+기존 Python 제어 코드는 변경하지 않았다.
+
+### 추가 검증 예정
+
+- Pan/Tilt 개별 구동 검증
+- 펄스 폭에 따른 회전 방향 확인
+- 기구부 간섭 및 전원 안정성 확인
+
+### 산출물
+
+- tests/test_servo.py
+- PCA9685 register read results
+
+---
