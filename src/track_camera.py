@@ -211,6 +211,7 @@ def main():
     cam = servo = None
     started = False
     frames = raw_hits = accepted_hits = 0
+    successful_locks = target_loss_events = 0
     elapsed = proc_sum = error_sq = 0.0
     pan, tilt = float(args.pan_center),float(args.tilt_center)
     show_mask = False
@@ -240,6 +241,8 @@ def main():
                 before = time.perf_counter()
                 candidates,mask = detect_candidates(frame,args.min_radius,args.min_circularity,args.min_fill)
                 ball,state = gate.observe(candidates)
+                if state == 'LOST / DISARMED':
+                    target_loss_events += 1
                 if ball is None:
                     pan_pid.reset()
                     tilt_pid.reset()
@@ -292,13 +295,18 @@ def main():
                 if servo is not None and (pan in bounds[14] or tilt in bounds[15]):
                     state += ' / LIMIT'
                 header = np.full((HEADER,WIDTH,3),25,dtype=np.uint8)
+                error_line = f'Error: {ex:+d}, {ey:+d} px' if ex is not None else 'Error: N/A | no automatic update'
+                tracking_off = not args.center_only and not gate.armed
+                if tracking_off:
+                    error_line = 'TRACKING OFF - show ball, then SPACE to lock'
                 lines = [f'{state} | {args.controller.upper()} | {fps:.1f} FPS | {proc_ms:.1f} ms',
                          f'Candidates: {len(candidates)} | Confirm: {min(gate.streak,gate.confirm_frames)}/{gate.confirm_frames} | Miss: {gate.misses}',
-                         f'Error: {ex:+d}, {ey:+d} px' if ex is not None else 'Error: N/A | no automatic update',
+                         error_line,
                          f'PAN {pan:.0f} us | TILT {tilt:.0f} us' if servo is not None else 'PREVIEW ONLY - PWM OFF',
                          'J/L: pan -/+ | I/K: tilt -/+ | Q: quit' if args.center_only else 'SPACE: lock/hold | X: clear | M: mask | S: save | Q: quit']
                 for i,line in enumerate(lines):
-                    cv2.putText(header,line,(8,20+24*i),cv2.FONT_HERSHEY_SIMPLEX,.48,(230,230,230),1,cv2.LINE_AA)
+                    color = (0,210,255) if i == 2 and tracking_off else (230,230,230)
+                    cv2.putText(header,line,(8,20+24*i),cv2.FONT_HERSHEY_SIMPLEX,.48,color,1,cv2.LINE_AA)
                 display = cv2.vconcat([header,vis])
                 pid_terms = [round(term,4) for controller in (pan_pid,tilt_pid)
                              for term in (controller.p_term,controller.i_term,controller.d_term)] if args.controller == 'pid' else ['']*6
@@ -331,6 +339,7 @@ def main():
                             tilt_pid.reset()
                             print('HOLD: operator stopped tracking',flush=True)
                         elif gate.arm():
+                            successful_locks += 1
                             pan_pid.reset()
                             tilt_pid.reset()
                             print('LOCK: operator confirmed camera target',flush=True)
@@ -376,6 +385,7 @@ def main():
             if not args.no_gui:
                 cv2.destroyAllWindows()
             summary = {'status':result,'motion_enabled':args.motion,'controller':args.controller,'frames':frames,'candidate_frames':raw_hits,'accepted_frames':accepted_hits,
+                       'successful_locks':successful_locks,'target_loss_events':target_loss_events,
                        'duration_s':round(elapsed,4),'fps':round(frames/elapsed,2) if elapsed else None,
                        'candidate_rate_pct':round(100*raw_hits/frames,2) if frames else None,
                        'accepted_rate_pct':round(100*accepted_hits/frames,2) if frames else None,
