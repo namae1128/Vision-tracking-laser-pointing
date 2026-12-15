@@ -12,6 +12,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+if __package__:
+    from .pid_controller import PIDAxis
+else:
+    from pid_controller import PIDAxis
+
 WIDTH, HEIGHT, FPS = 640, 480, 30
 HEADER = 124
 DEADBAND = 12
@@ -165,7 +170,10 @@ def main():
         p.add_argument(f'--{axis}-max', type=int, default=2000)
     p.add_argument('--pan-sign', type=int, choices=(-1, 1), default=-1)
     p.add_argument('--tilt-sign', type=int, choices=(-1, 1), default=1)
+    p.add_argument('--controller', choices=('p', 'pid'), default='p', help='Tracking controller; default preserves existing P control')
     p.add_argument('--kp', type=float, default=180.0)
+    p.add_argument('--ki', type=float, default=0.0, help='Integral gain for --controller pid')
+    p.add_argument('--kd', type=float, default=0.0, help='Derivative gain for --controller pid')
     p.add_argument('--min-radius', type=float, default=10.0)
     p.add_argument('--min-circularity', type=float, default=0.68)
     p.add_argument('--min-fill', type=float, default=0.65)
@@ -175,14 +183,16 @@ def main():
     bounds = {14:(args.pan_min,args.pan_max),15:(args.tilt_min,args.tilt_max)}
     for name, ch, center in (('pan',14,args.pan_center),('tilt',15,args.tilt_center)):
         lo, hi = bounds[ch]
-        if not (1000 <= lo < hi <= 2000 and lo <= center <= hi):
-            p.error(f'{name}: use verified interval 1000..2000 and center within bounds')
+        if not (500 <= lo < hi <= 2500 and lo <= center <= hi):
+            p.error(f'{name}: use interval 500..2500 us and center within bounds')
     if args.center_only and not args.motion:
         p.error('--center-only requires --motion')
     if args.motion and args.no_gui:
         p.error('Motion requires a locally supervised GUI')
-    if not all(math.isfinite(v) for v in (args.kp,args.min_radius,args.min_circularity,args.min_fill,args.duration)) or not (0 < args.kp <= 400 and 5 <= args.min_radius <= 100 and 0 < args.min_circularity <= 1 and 0 < args.min_fill <= 1 and args.duration >= 0):
+    if not all(math.isfinite(v) for v in (args.kp,args.ki,args.kd,args.min_radius,args.min_circularity,args.min_fill,args.duration)) or not (0 < args.kp <= 400 and 0 <= args.ki <= 400 and 0 <= args.kd <= 400 and 5 <= args.min_radius <= 100 and 0 < args.min_circularity <= 1 and 0 < args.min_fill <= 1 and args.duration >= 0):
         p.error('Invalid gain, detection threshold or duration')
+    if args.controller == 'p' and (args.ki or args.kd):
+        p.error('--ki and --kd require --controller pid')
     if args.motion:
         print('Physically remove laser and disconnect its power. Check cable clearance, travel and power. Initial servo motion is possible. Support tilt when PWM is disabled.')
         if input('Type CAMERA ONLY to continue: ').strip() != 'CAMERA ONLY':
@@ -191,9 +201,12 @@ def main():
     out = Path.home()/'vision-runtime'/'logs'/'tracking'/datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     out.mkdir(parents=True)
     gate = TargetGate()
+    pan_pid = PIDAxis(args.kp,args.ki,args.kd,deadband_px=DEADBAND,max_rate_us_s=MAX_RATE)
+    tilt_pid = PIDAxis(args.kp,args.ki,args.kd,deadband_px=DEADBAND,max_rate_us_s=MAX_RATE)
     (out/'config.json').write_text(json.dumps({**vars(args),'width':WIDTH,'height':HEIGHT,'target_fps':FPS,
         'deadband_px':DEADBAND,'max_rate_us_s':MAX_RATE,'confirm_frames':gate.confirm_frames,'lost_frames':gate.lost_frames,
-        'hsv_lower':LOWER_HSV.tolist(),'hsv_upper':UPPER_HSV.tolist(),'manual_acquisition':True},indent=2))
+        'hsv_lower':LOWER_HSV.tolist(),'hsv_upper':UPPER_HSV.tolist(),'manual_acquisition':True,
+        'pid_derivative_tau_s':pan_pid.derivative_tau_s},indent=2))
     print('Output:',out,flush=True)
     cam = servo = None
     started = False
@@ -220,12 +233,16 @@ def main():
         start = last = time.perf_counter()
         with (out/'tracking.csv').open('w',newline='') as f:
             writer = csv.writer(f)
-            writer.writerow(['t_s','frame','candidates','state','armed','accepted','candidate_x','candidate_y','candidate_radius','candidate_circularity','candidate_fill','error_x_px','error_y_px','error_norm_px','pan_cmd_us','tilt_cmd_us','proc_ms','fps'])
+            writer.writerow(['t_s','frame','candidates','state','armed','accepted','candidate_x','candidate_y','candidate_radius','candidate_circularity','candidate_fill','error_x_px','error_y_px','error_norm_px','pan_cmd_us','tilt_cmd_us','proc_ms','fps',
+                             'controller','control_dt_ms','pan_rate_us_s','tilt_rate_us_s','pan_p_us_s','pan_i_us_s','pan_d_us_s','tilt_p_us_s','tilt_i_us_s','tilt_d_us_s'])
             while True:
                 frame = cam.capture_array()
                 before = time.perf_counter()
                 candidates,mask = detect_candidates(frame,args.min_radius,args.min_circularity,args.min_fill)
                 ball,state = gate.observe(candidates)
+                if ball is None:
+                    pan_pid.reset()
+                    tilt_pid.reset()
                 now = time.perf_counter()
                 proc_ms = (now-before)*1000
                 dt = clamp(now-last,0,0.1)
@@ -236,14 +253,23 @@ def main():
                 proc_sum += proc_ms
                 fps = frames/max(elapsed,0.001)
                 ex = ey = err = None
+                pan_rate = tilt_rate = 0.0
                 if ball is not None:
                     accepted_hits += 1
                     ex,ey = ball['x']-WIDTH//2,ball['y']-HEIGHT//2
                     err = math.hypot(ex,ey)
                     error_sq += err*err
                     if servo is not None and not args.center_only:
-                        pan = axis_step(pan,ex,WIDTH/2,args.pan_sign,args.kp,dt,bounds[14])
-                        tilt = axis_step(tilt,ey,HEIGHT/2,args.tilt_sign,args.kp,dt,bounds[15])
+                        previous_pan,previous_tilt = pan,tilt
+                        if args.controller == 'pid':
+                            pan = pan_pid.step(pan,ex,WIDTH/2,args.pan_sign,dt,bounds[14])
+                            tilt = tilt_pid.step(tilt,ey,HEIGHT/2,args.tilt_sign,dt,bounds[15])
+                        else:
+                            pan = axis_step(pan,ex,WIDTH/2,args.pan_sign,args.kp,dt,bounds[14])
+                            tilt = axis_step(tilt,ey,HEIGHT/2,args.tilt_sign,args.kp,dt,bounds[15])
+                        if dt > 0:
+                            pan_rate = (pan-previous_pan)/dt
+                            tilt_rate = (tilt-previous_tilt)/dt
                         servo.set(14,pan)
                         servo.set(15,tilt)
                 # No valid observation: no new automatic command.
@@ -266,7 +292,7 @@ def main():
                 if servo is not None and (pan in bounds[14] or tilt in bounds[15]):
                     state += ' / LIMIT'
                 header = np.full((HEADER,WIDTH,3),25,dtype=np.uint8)
-                lines = [f'{state} | {fps:.1f} FPS | {proc_ms:.1f} ms',
+                lines = [f'{state} | {args.controller.upper()} | {fps:.1f} FPS | {proc_ms:.1f} ms',
                          f'Candidates: {len(candidates)} | Confirm: {min(gate.streak,gate.confirm_frames)}/{gate.confirm_frames} | Miss: {gate.misses}',
                          f'Error: {ex:+d}, {ey:+d} px' if ex is not None else 'Error: N/A | no automatic update',
                          f'PAN {pan:.0f} us | TILT {tilt:.0f} us' if servo is not None else 'PREVIEW ONLY - PWM OFF',
@@ -274,10 +300,13 @@ def main():
                 for i,line in enumerate(lines):
                     cv2.putText(header,line,(8,20+24*i),cv2.FONT_HERSHEY_SIMPLEX,.48,(230,230,230),1,cv2.LINE_AA)
                 display = cv2.vconcat([header,vis])
+                pid_terms = [round(term,4) for controller in (pan_pid,tilt_pid)
+                             for term in (controller.p_term,controller.i_term,controller.d_term)] if args.controller == 'pid' else ['']*6
                 writer.writerow([f'{elapsed:.4f}',frames,len(candidates),state,int(gate.armed),int(ball is not None),
                                  proposal['x'] if proposal else '',proposal['y'] if proposal else '',
                                  proposal['radius'] if proposal else '',proposal['circularity'] if proposal else '',proposal['fill'] if proposal else '',ex,ey,err,
-                                 round(pan,2) if servo is not None else '',round(tilt,2) if servo is not None else '',f'{proc_ms:.3f}',f'{fps:.2f}'])
+                                 round(pan,2) if servo is not None else '',round(tilt,2) if servo is not None else '',f'{proc_ms:.3f}',f'{fps:.2f}',
+                                 args.controller,f'{dt*1000:.3f}',round(pan_rate,4),round(tilt_rate,4),*pid_terms])
                 if frames == 1 or frames % 30 == 0:
                     f.flush()
                 if frames == 1:
@@ -293,11 +322,17 @@ def main():
                         break
                     if key == ord('x'):
                         gate.reset()
+                        pan_pid.reset()
+                        tilt_pid.reset()
                     if key == 32 and not args.center_only:
                         if gate.armed:
                             gate.reset()
+                            pan_pid.reset()
+                            tilt_pid.reset()
                             print('HOLD: operator stopped tracking',flush=True)
                         elif gate.arm():
+                            pan_pid.reset()
+                            tilt_pid.reset()
                             print('LOCK: operator confirmed camera target',flush=True)
                         else:
                             print('No stable candidate to lock',flush=True)
@@ -340,7 +375,7 @@ def main():
                     cam.close()
             if not args.no_gui:
                 cv2.destroyAllWindows()
-            summary = {'status':result,'motion_enabled':args.motion,'frames':frames,'candidate_frames':raw_hits,'accepted_frames':accepted_hits,
+            summary = {'status':result,'motion_enabled':args.motion,'controller':args.controller,'frames':frames,'candidate_frames':raw_hits,'accepted_frames':accepted_hits,
                        'duration_s':round(elapsed,4),'fps':round(frames/elapsed,2) if elapsed else None,
                        'candidate_rate_pct':round(100*raw_hits/frames,2) if frames else None,
                        'accepted_rate_pct':round(100*accepted_hits/frames,2) if frames else None,

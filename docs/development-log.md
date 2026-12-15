@@ -205,3 +205,32 @@ MB102 전원 모듈의 출력 극성과 브레드보드 전원 레일의 +, - �
 - PCA9685 register read results
 
 ---
+
+## STEP 4. Configurable Servo Range and Optional PID Tracking
+
+- Date: 2026-12-15
+- Status: Software Implemented; Raspberry Pi Validation Pending
+
+### 작업 내용
+
+- 사용자 요청으로 Pan/Tilt 범위 인자가 500~2500µs 안에서 설정되도록 제한을 확대하였다. 기본 범위 1000~2000µs와 중심값은 유지한다.
+- 기존 P 제어를 기본으로 유지하고 `--controller pid --kp ... --ki ... --kd ...` 선택 기능을 추가하였다.
+- PID는 영상 중심의 정규화 오차로 PWM 변화율을 계산하며, 기존 펄스 누적 방식·12px deadband·150µs/s 변화율 제한을 유지한다.
+- 축별 독립 상태, D 항 필터(시정수 0.1초), 변화율/구동 한계에서 I 항 누적 제한, 미검출·수동 해제·재lock 시 상태 초기화를 적용하였다.
+- 기존 CSV 열 뒤에 제어기 모드, 제어에 사용한 dt, 자동 명령 변화율과 P/I/D 항을 추가하고 설정 및 요약에도 모드를 기록한다.
+- Pi 배포 시 `src/track_camera.py`와 새 파일 `src/pid_controller.py`를 함께 전송해야 한다.
+
+### 검증 결과
+
+- Windows Python 3.14.3에서 하드웨어 없이 문법 검사와 PID 단위 테스트 10개를 통과하였다.
+- CLI 정상 입력 9개·거부 입력 17개를 확인하고, Ki=Kd=0인 PID와 기존 P의 출력 2,400회를 비교하여 일치를 확인하였다.
+- 모의 카메라·GUI·I2C 통합 시험에서 기존 P 로그의 기존 열/요약값 일치, PID lock/hold/재lock/clear, 5프레임 상실 후 해제, 자동 재lock 없음, 수동 모드와 범위 제한을 확인하였다.
+- Raspberry Pi에서 확장 범위 및 PID 실구동은 아직 시험하지 않았다. PID 성능 향상이나 최적 게인은 확인되지 않았다.
+
+### 다음 작업
+
+- 학생이 레이저를 제거한 상태에서 시연 영역의 확장 범위 P 동작을 확인한 뒤, 같은 조건에서 PID를 비교한다.
+- 첫 PID 탐색 시험 예시는 Kp=300, Ki=10, Kd=5이며, 검증된 최적값이 아니다. 원본 결과는 `~/vision-runtime/logs/tracking/`에 보존한다.
+- [P / PID 비교 시험 절차](tracking-comparison.md)에 공통 설정, 실행 명령, lock 이후 60초 경로와 로그 판정 기준을 정리하였다. 실제 비교 결과는 미측정이다.
+
+---

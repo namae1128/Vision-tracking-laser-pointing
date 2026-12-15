@@ -124,6 +124,7 @@ OpenCV 기반 객체 검출과 PID 기반 서보 제어를 적용하여 안정�
 - [Development Log](docs/development-log.md)
 - [AI Usage Log](docs/ai-usage.md)
 - [Hardware and Software Environment](docs/environment.md)
+- [P / PID Tracking Comparison](docs/tracking-comparison.md)
 - [Meeting Notes](docs/meeting-notes/)
 - [Retrospective](docs/retrospective.md)
 
