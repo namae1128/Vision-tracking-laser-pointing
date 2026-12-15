@@ -17,8 +17,9 @@ sys.path.insert(0, str(ROOT))
 from src.detector import detect_ball
 
 WIDTH, HEIGHT, FPS = 640, 480, 30
-PAN_CENTER_US, TILT_CENTER_US = 1525, 1540  # provisional offsets, verify on camera-only mount
-MIN_US, MAX_US = 1450, 1550  # only the previously tested interval
+PAN_CENTER_US, TILT_CENTER_US = 1500, 1500  # middle of previously tested interval
+MIN_US, MAX_US = 1450, 1550  # conservative defaults, not motor specifications
+ABS_MIN_US, ABS_MAX_US = 500, 2500  # input validation only, NOT verified safe travel
 MANUAL_STEP_US = 5
 DEADBAND = 12
 MAX_RATE = 70.0  # commanded us/s
@@ -30,7 +31,8 @@ def clamp(value, lo, hi):
 
 class CameraServo:
     """PCA9685 channels 14 and 15, camera mount only."""
-    def __init__(self):
+    def __init__(self, bounds):
+        self.bounds = bounds
         from smbus2 import SMBus
         self.bus = SMBus(1)
         self.address = 0x40
@@ -47,7 +49,7 @@ class CameraServo:
         self.bus.write_byte_data(self.address, 0x00, 0xA0)
 
     def set(self, ch, pulse):
-        pulse = clamp(pulse, MIN_US, MAX_US)
+        pulse = clamp(pulse, *self.bounds[ch])
         ticks = round(pulse * 25_000_000 / (122 * 1_000_000))
         if self.last.get(ch) != ticks:
             self.bus.write_i2c_block_data(self.address, 0x06 + 4*ch,
@@ -69,11 +71,11 @@ class CameraServo:
             self.bus.close()
 
 
-def axis_step(pulse, error, half_size, direction, kp, dt):
+def axis_step(pulse, error, half_size, direction, kp, dt, bounds):
     # P on normalized image error, interpreted as command velocity.
     e = 0.0 if abs(error) <= DEADBAND else error / half_size
     velocity = clamp(direction * kp * e, -MAX_RATE, MAX_RATE)
-    return clamp(pulse + velocity * dt, MIN_US, MAX_US)
+    return clamp(pulse + velocity * dt, *bounds)
 
 
 def main():
@@ -81,6 +83,9 @@ def main():
     p.add_argument('--motion', action='store_true', help='Enable camera-only servo motion after local safety checks')
     p.add_argument('--pan-center', type=int, default=PAN_CENTER_US, help='Initial pan pulse (us)')
     p.add_argument('--tilt-center', type=int, default=TILT_CENTER_US, help='Initial tilt pulse (us)')
+    for axis in ('pan', 'tilt'):
+        p.add_argument(f'--{axis}-min', type=int, default=MIN_US, help='Verified lower pulse limit (us)')
+        p.add_argument(f'--{axis}-max', type=int, default=MAX_US, help='Verified upper pulse limit (us)')
     p.add_argument('--center-only', action='store_true', help='Camera-only manual centering; disables automatic tracking motion')
     p.add_argument('--pan-sign', type=int, choices=(-1, 1))
     p.add_argument('--tilt-sign', type=int, choices=(-1, 1))
@@ -88,8 +93,11 @@ def main():
     p.add_argument('--duration', type=float, default=0, help='Seconds; 0 = until Q')
     p.add_argument('--no-gui', action='store_true')
     args = p.parse_args()
-    if not all(MIN_US <= value <= MAX_US for value in (args.pan_center, args.tilt_center)):
-        p.error(f'Center pulses must be within the tested {MIN_US}..{MAX_US} us range')
+    bounds = {14: (args.pan_min, args.pan_max), 15: (args.tilt_min, args.tilt_max)}
+    for name, channel, center in (('pan', 14, args.pan_center), ('tilt', 15, args.tilt_center)):
+        lo, hi = bounds[channel]
+        if not (ABS_MIN_US <= lo < hi <= ABS_MAX_US and lo <= center <= hi):
+            p.error(f'{name}: require {ABS_MIN_US} <= min < max <= {ABS_MAX_US}, and min <= center <= max')
     if args.center_only and not args.motion:
         p.error('--center-only requires --motion')
     if args.motion and not args.center_only and (args.pan_sign is None or args.tilt_sign is None):
@@ -100,6 +108,7 @@ def main():
         if args.no_gui:
             p.error('Motion bench test requires GUI')
         print('Remove laser physically and disconnect its power; verify cable clearance, safe servo travel and local supervision.')
+        print(f'Configured pulse limits: PAN {bounds[14]} / TILT {bounds[15]} us. Only use independently verified mechanical limits.')
         print(f'Initial pulses: PAN {args.pan_center} us / TILT {args.tilt_center} us. Sudden motion possible. Support the tilt assembly when PWM is disabled.')
         if input('Type CAMERA ONLY to continue: ').strip() != 'CAMERA ONLY':
             return
@@ -107,7 +116,7 @@ def main():
     out = Path.home() / 'vision-runtime' / 'logs' / 'tracking' / datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     out.mkdir(parents=True)
     (out/'config.json').write_text(json.dumps({**vars(args), 'width': WIDTH, 'height': HEIGHT, 'target_fps': FPS,
-        'pulse_bounds_us': [MIN_US, MAX_US], 'deadband_px': DEADBAND, 'max_rate_us_s': MAX_RATE}, indent=2))
+        'pulse_bounds_us': {'pan': bounds[14], 'tilt': bounds[15]}, 'deadband_px': DEADBAND, 'max_rate_us_s': MAX_RATE}, indent=2))
     print('Output:', out)
     cam = None
     servo = None
@@ -130,7 +139,7 @@ def main():
         started = True
         time.sleep(1)
         if args.motion:
-            servo = CameraServo()
+            servo = CameraServo(bounds)
             servo.initialize()
             servo.set(14, pan)
             servo.set(15, tilt)
@@ -165,13 +174,15 @@ def main():
                     cv2.circle(vis,(x,y),3,(0,0,255),-1)
                     cv2.line(vis,(cx,cy),(x,y),(0,255,255),1)
                     if servo is not None and not args.center_only:
-                        pan = axis_step(pan,ex,cx,args.pan_sign,args.kp,dt)
-                        tilt = axis_step(tilt,ey,cy,args.tilt_sign,args.kp,dt)
+                        pan = axis_step(pan,ex,cx,args.pan_sign,args.kp,dt,bounds[14])
+                        tilt = axis_step(tilt,ey,cy,args.tilt_sign,args.kp,dt,bounds[15])
                         servo.set(14,pan)
                         servo.set(15,tilt)
                 else:
                     x = y = ''  # No search motion: hold last command.
                 state = 'DETECTED' if ball is not None else 'LOST / HOLD'
+                if servo is not None and (pan in bounds[14] or tilt in bounds[15]):
+                    state += ' / LIMIT'
                 lines = [f'{state} | {fps:.1f} FPS | {proc_ms:.1f} ms',
                          f'Error: {ex:+d}, {ey:+d} px' if ex is not None else 'Error: N/A',
                          f'PAN {pan:.0f} us | TILT {tilt:.0f} us' if servo else 'PREVIEW ONLY - PWM OFF',
@@ -193,10 +204,10 @@ def main():
                         break
                     if args.center_only and servo is not None and key in (ord('j'), ord('l'), ord('i'), ord('k')):
                         if key in (ord('j'), ord('l')):
-                            pan = clamp(pan + (MANUAL_STEP_US if key == ord('l') else -MANUAL_STEP_US), MIN_US, MAX_US)
+                            pan = clamp(pan + (MANUAL_STEP_US if key == ord('l') else -MANUAL_STEP_US), *bounds[14])
                             servo.set(14, pan)
                         else:
-                            tilt = clamp(tilt + (MANUAL_STEP_US if key == ord('k') else -MANUAL_STEP_US), MIN_US, MAX_US)
+                            tilt = clamp(tilt + (MANUAL_STEP_US if key == ord('k') else -MANUAL_STEP_US), *bounds[15])
                             servo.set(15, tilt)
                         print(f'PAN={pan:.0f} us, TILT={tilt:.0f} us', flush=True)
                     if key == ord('m'):
@@ -227,6 +238,7 @@ def main():
         if not args.no_gui:
             cv2.destroyAllWindows()
         summary = {'status':result, 'motion_enabled':args.motion,'center_only':args.center_only,
+                   'pan_bounds_us': bounds[14], 'tilt_bounds_us': bounds[15],
                    'final_pan_cmd_us':round(pan,2) if args.motion else None, 'final_tilt_cmd_us':round(tilt,2) if args.motion else None,
                    'frames':frames,'detected_frames':hits,
                    'duration_s':round(elapsed,4),'fps':round(frames/elapsed,2) if elapsed else None,
