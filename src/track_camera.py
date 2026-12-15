@@ -13,8 +13,10 @@ import cv2
 import numpy as np
 
 if __package__:
+    from .camera_settings import exposure_controls
     from .pid_controller import PIDAxis
 else:
+    from camera_settings import exposure_controls
     from pid_controller import PIDAxis
 
 WIDTH, HEIGHT, FPS = 640, 480, 30
@@ -174,6 +176,7 @@ def main():
     p.add_argument('--kp', type=float, default=180.0)
     p.add_argument('--ki', type=float, default=0.0, help='Integral gain for --controller pid')
     p.add_argument('--kd', type=float, default=0.0, help='Derivative gain for --controller pid')
+    p.add_argument('--ev', type=float, default=0.0, help='Exposure compensation in stops; negative values darken the image')
     p.add_argument('--min-radius', type=float, default=10.0)
     p.add_argument('--min-circularity', type=float, default=0.68)
     p.add_argument('--min-fill', type=float, default=0.65)
@@ -189,7 +192,7 @@ def main():
         p.error('--center-only requires --motion')
     if args.motion and args.no_gui:
         p.error('Motion requires a locally supervised GUI')
-    if not all(math.isfinite(v) for v in (args.kp,args.ki,args.kd,args.min_radius,args.min_circularity,args.min_fill,args.duration)) or not (0 < args.kp <= 400 and 0 <= args.ki <= 400 and 0 <= args.kd <= 400 and 5 <= args.min_radius <= 100 and 0 < args.min_circularity <= 1 and 0 < args.min_fill <= 1 and args.duration >= 0):
+    if not all(math.isfinite(v) for v in (args.kp,args.ki,args.kd,args.ev,args.min_radius,args.min_circularity,args.min_fill,args.duration)) or not (0 < args.kp <= 400 and 0 <= args.ki <= 400 and 0 <= args.kd <= 400 and -8 <= args.ev <= 8 and 5 <= args.min_radius <= 100 and 0 < args.min_circularity <= 1 and 0 < args.min_fill <= 1 and args.duration >= 0):
         p.error('Invalid gain, detection threshold or duration')
     if args.controller == 'p' and (args.ki or args.kd):
         p.error('--ki and --kd require --controller pid')
@@ -209,6 +212,8 @@ def main():
         'pid_derivative_tau_s':pan_pid.derivative_tau_s},indent=2))
     print('Output:',out,flush=True)
     cam = servo = None
+    ev = args.ev
+    exposure_events = []
     started = False
     frames = raw_hits = accepted_hits = 0
     successful_locks = target_loss_events = 0
@@ -222,7 +227,10 @@ def main():
             cv2.namedWindow(window,cv2.WINDOW_NORMAL)
             cv2.resizeWindow(window,WIDTH,HEIGHT+HEADER)
         cam = Picamera2()
-        cam.configure(cam.create_video_configuration(main={'size':(WIDTH,HEIGHT),'format':'RGB888'},controls={'FrameRate':FPS}))
+        camera_controls = {'FrameRate':FPS}
+        if ev != 0:
+            camera_controls.update(exposure_controls(cam,ev))
+        cam.configure(cam.create_video_configuration(main={'size':(WIDTH,HEIGHT),'format':'RGB888'},controls=camera_controls))
         cam.start()
         started = True
         time.sleep(1)
@@ -235,7 +243,7 @@ def main():
         with (out/'tracking.csv').open('w',newline='') as f:
             writer = csv.writer(f)
             writer.writerow(['t_s','frame','candidates','state','armed','accepted','candidate_x','candidate_y','candidate_radius','candidate_circularity','candidate_fill','error_x_px','error_y_px','error_norm_px','pan_cmd_us','tilt_cmd_us','proc_ms','fps',
-                             'controller','control_dt_ms','pan_rate_us_s','tilt_rate_us_s','pan_p_us_s','pan_i_us_s','pan_d_us_s','tilt_p_us_s','tilt_i_us_s','tilt_d_us_s'])
+                             'controller','control_dt_ms','pan_rate_us_s','tilt_rate_us_s','pan_p_us_s','pan_i_us_s','pan_d_us_s','tilt_p_us_s','tilt_i_us_s','tilt_d_us_s','exposure_compensation_ev'])
             while True:
                 frame = cam.capture_array()
                 before = time.perf_counter()
@@ -302,8 +310,8 @@ def main():
                 lines = [f'{state} | {args.controller.upper()} | {fps:.1f} FPS | {proc_ms:.1f} ms',
                          f'Candidates: {len(candidates)} | Confirm: {min(gate.streak,gate.confirm_frames)}/{gate.confirm_frames} | Miss: {gate.misses}',
                          error_line,
-                         f'PAN {pan:.0f} us | TILT {tilt:.0f} us' if servo is not None else 'PREVIEW ONLY - PWM OFF',
-                         'J/L: pan -/+ | I/K: tilt -/+ | Q: quit' if args.center_only else 'SPACE: lock/hold | X: clear | M: mask | S: save | Q: quit']
+                         (f'PAN {pan:.0f} us | TILT {tilt:.0f} us' if servo is not None else 'PREVIEW ONLY - PWM OFF') + f' | EV {ev:+.1f}',
+                         'J/L: pan -/+ | I/K: tilt -/+ | [ ]: EV | Q: quit' if args.center_only else 'SPACE: lock/hold | X: clear | [ ]: EV | M: mask | S: save | Q: quit']
                 for i,line in enumerate(lines):
                     color = (0,210,255) if i == 2 and tracking_off else (230,230,230)
                     cv2.putText(header,line,(8,20+24*i),cv2.FONT_HERSHEY_SIMPLEX,.48,color,1,cv2.LINE_AA)
@@ -314,7 +322,7 @@ def main():
                                  proposal['x'] if proposal else '',proposal['y'] if proposal else '',
                                  proposal['radius'] if proposal else '',proposal['circularity'] if proposal else '',proposal['fill'] if proposal else '',ex,ey,err,
                                  round(pan,2) if servo is not None else '',round(tilt,2) if servo is not None else '',f'{proc_ms:.3f}',f'{fps:.2f}',
-                                 args.controller,f'{dt*1000:.3f}',round(pan_rate,4),round(tilt_rate,4),*pid_terms])
+                                 args.controller,f'{dt*1000:.3f}',round(pan_rate,4),round(tilt_rate,4),*pid_terms,ev])
                 if frames == 1 or frames % 30 == 0:
                     f.flush()
                 if frames == 1:
@@ -328,6 +336,19 @@ def main():
                     key = cv2.waitKey(1)&255
                     if key in (ord('q'),27):
                         break
+                    if key in (ord('['),ord(']')):
+                        gate.reset()
+                        pan_pid.reset()
+                        tilt_pid.reset()
+                        requested_ev = clamp(ev + (-0.5 if key == ord('[') else 0.5),-8.0,8.0)
+                        try:
+                            cam.set_controls(exposure_controls(cam,requested_ev))
+                            ev = requested_ev
+                            exposure_events.append({'t_s':round(elapsed,4),'frame':frames,'ev':ev})
+                            print(f'EXPOSURE {ev:+.1f} EV: check image, then SPACE to lock',flush=True)
+                        except (ValueError,RuntimeError,OSError) as exc:
+                            exposure_events.append({'t_s':round(elapsed,4),'frame':frames,'requested_ev':requested_ev,'error':str(exc)})
+                            print(f'Exposure change failed: {exc}; tracking is held',file=sys.stderr,flush=True)
                     if key == ord('x'):
                         gate.reset()
                         pan_pid.reset()
@@ -386,6 +407,7 @@ def main():
                 cv2.destroyAllWindows()
             summary = {'status':result,'motion_enabled':args.motion,'controller':args.controller,'frames':frames,'candidate_frames':raw_hits,'accepted_frames':accepted_hits,
                        'successful_locks':successful_locks,'target_loss_events':target_loss_events,
+                       'exposure_compensation_ev':ev,'exposure_events':exposure_events,
                        'duration_s':round(elapsed,4),'fps':round(frames/elapsed,2) if elapsed else None,
                        'candidate_rate_pct':round(100*raw_hits/frames,2) if frames else None,
                        'accepted_rate_pct':round(100*accepted_hits/frames,2) if frames else None,
