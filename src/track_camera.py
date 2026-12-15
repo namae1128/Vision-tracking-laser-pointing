@@ -94,3 +94,148 @@ def main():
         p.error('--center-only requires --motion')
     if args.motion and not args.center_only and (args.pan_sign is None or args.tilt_sign is None):
         p.error('--motion requires explicit --pan-sign and --tilt-sign')
+    if not math.isfinite(args.kp) or not 0 < args.kp <= 200 or not math.isfinite(args.duration) or args.duration < 0:
+        p.error('Use 0 < kp <= 200 and duration >= 0')
+    if args.motion:
+        if args.no_gui:
+            p.error('Motion bench test requires GUI')
+        print('Remove laser physically and disconnect its power; verify cable clearance, safe servo travel and local supervision.')
+        print(f'Initial pulses: PAN {args.pan_center} us / TILT {args.tilt_center} us. Sudden motion possible. Support the tilt assembly when PWM is disabled.')
+        if input('Type CAMERA ONLY to continue: ').strip() != 'CAMERA ONLY':
+            return
+
+    out = Path.home() / 'vision-runtime' / 'logs' / 'tracking' / datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+    out.mkdir(parents=True)
+    (out/'config.json').write_text(json.dumps({**vars(args), 'width': WIDTH, 'height': HEIGHT, 'target_fps': FPS,
+        'pulse_bounds_us': [MIN_US, MAX_US], 'deadband_px': DEADBAND, 'max_rate_us_s': MAX_RATE}, indent=2))
+    print('Output:', out)
+    cam = None
+    servo = None
+    started = False
+    start = None
+    last = None
+    frames = hits = 0
+    error_sq = proc_sum = elapsed = 0.0
+    pan, tilt = float(args.pan_center), float(args.tilt_center)
+    show_mask = False
+    window = 'Vision Tracking - Camera Only'
+    result = 'completed'
+    try:
+        if not args.no_gui:
+            cv2.namedWindow(window, cv2.WINDOW_NORMAL)
+            cv2.resizeWindow(window, WIDTH, HEIGHT)
+        cam = Picamera2()
+        cam.configure(cam.create_video_configuration(main={'size': (WIDTH, HEIGHT), 'format': 'RGB888'}, controls={'FrameRate': FPS}))
+        cam.start()
+        started = True
+        time.sleep(1)
+        if args.motion:
+            servo = CameraServo()
+            servo.initialize()
+            servo.set(14, pan)
+            servo.set(15, tilt)
+        start = last = time.perf_counter()
+        with (out/'tracking.csv').open('w', newline='') as f:
+            writer = csv.writer(f)
+            writer.writerow(['t_s','frame','detected','x_px','y_px','error_x_px','error_y_px','error_norm_px',
+                             'pan_cmd_us','tilt_cmd_us','proc_ms','fps','motion_enabled'])
+            while True:
+                frame = cam.capture_array()
+                before = time.perf_counter()
+                ball, mask = detect_ball(frame)
+                proc_ms = (time.perf_counter() - before)*1000
+                now = time.perf_counter()
+                elapsed = now-start
+                dt = clamp(now-last, 0, 0.1)
+                last = now
+                frames += 1
+                proc_sum += proc_ms
+                fps = frames / max(elapsed, 0.001)
+                ex = ey = err = None
+                vis = frame.copy()
+                cx, cy = WIDTH//2, HEIGHT//2
+                cv2.drawMarker(vis,(cx,cy),(255,255,255),cv2.MARKER_CROSS,28,2)
+                if ball is not None:
+                    hits += 1
+                    x,y = ball['x'],ball['y']
+                    ex,ey = x-cx,y-cy
+                    err = math.hypot(ex,ey)
+                    error_sq += err*err
+                    cv2.circle(vis,(x,y),max(1,round(ball['radius'])),(0,255,0),2)
+                    cv2.circle(vis,(x,y),3,(0,0,255),-1)
+                    cv2.line(vis,(cx,cy),(x,y),(0,255,255),1)
+                    if servo is not None and not args.center_only:
+                        pan = axis_step(pan,ex,cx,args.pan_sign,args.kp,dt)
+                        tilt = axis_step(tilt,ey,cy,args.tilt_sign,args.kp,dt)
+                        servo.set(14,pan)
+                        servo.set(15,tilt)
+                else:
+                    x = y = ''  # No search motion: hold last command.
+                state = 'DETECTED' if ball is not None else 'LOST / HOLD'
+                lines = [f'{state} | {fps:.1f} FPS | {proc_ms:.1f} ms',
+                         f'Error: {ex:+d}, {ey:+d} px' if ex is not None else 'Error: N/A',
+                         f'PAN {pan:.0f} us | TILT {tilt:.0f} us' if servo else 'PREVIEW ONLY - PWM OFF',
+                         'J/L: pan -/+ | I/K: tilt -/+ | Q: quit' if args.center_only else 'Q: quit | S: save | M: mask']
+                cv2.rectangle(vis,(0,0),(WIDTH,104),(25,25,25),-1)
+                for i,line in enumerate(lines):
+                    cv2.putText(vis,line,(8,20+i*24),cv2.FONT_HERSHEY_SIMPLEX,.52,(230,230,230),1,cv2.LINE_AA)
+                writer.writerow([f'{elapsed:.4f}',frames,int(ball is not None),x,y,ex,ey,err,
+                                 round(pan,2) if servo else '',round(tilt,2) if servo else '',f'{proc_ms:.3f}',f'{fps:.2f}',int(servo is not None)])
+                if frames==1 or frames%30==0:
+                    f.flush()
+                if frames==1:
+                    cv2.imwrite(str(out/'first-frame.jpg'),vis)
+                if not args.no_gui:
+                    display = cv2.hconcat([vis, cv2.cvtColor(mask,cv2.COLOR_GRAY2BGR)]) if show_mask else vis
+                    cv2.imshow(window, display)
+                    key = cv2.waitKey(1)&255
+                    if key in (ord('q'),27):
+                        break
+                    if args.center_only and servo is not None and key in (ord('j'), ord('l'), ord('i'), ord('k')):
+                        if key in (ord('j'), ord('l')):
+                            pan = clamp(pan + (MANUAL_STEP_US if key == ord('l') else -MANUAL_STEP_US), MIN_US, MAX_US)
+                            servo.set(14, pan)
+                        else:
+                            tilt = clamp(tilt + (MANUAL_STEP_US if key == ord('k') else -MANUAL_STEP_US), MIN_US, MAX_US)
+                            servo.set(15, tilt)
+                        print(f'PAN={pan:.0f} us, TILT={tilt:.0f} us', flush=True)
+                    if key == ord('m'):
+                        show_mask = not show_mask
+                    if key == ord('s'):
+                        cv2.imwrite(str(out/f'frame-{frames:06d}.jpg'),vis)
+                        cv2.imwrite(str(out/f'frame-{frames:06d}-mask.png'),mask)
+                    if cv2.getWindowProperty(window,cv2.WND_PROP_VISIBLE)<1:
+                        break
+                if args.duration and elapsed >= args.duration:
+                    break
+            if frames:
+                cv2.imwrite(str(out/'last-frame.jpg'),vis)
+    except KeyboardInterrupt:
+        result = 'interrupted'
+    except Exception:
+        result = 'error'
+        raise
+    finally:
+        if servo is not None:
+            servo.close()
+        if cam is not None:
+            try:
+                if started:
+                    cam.stop()
+            finally:
+                cam.close()
+        if not args.no_gui:
+            cv2.destroyAllWindows()
+        summary = {'status':result, 'motion_enabled':args.motion,'center_only':args.center_only,
+                   'final_pan_cmd_us':round(pan,2) if args.motion else None, 'final_tilt_cmd_us':round(tilt,2) if args.motion else None,
+                   'frames':frames,'detected_frames':hits,
+                   'duration_s':round(elapsed,4),'fps':round(frames/elapsed,2) if elapsed else None,
+                   'detection_rate_pct':round(100*hits/frames,2) if frames else None,
+                   'rms_image_center_error_px':round(math.sqrt(error_sq/hits),2) if hits else None,
+                   'mean_detection_ms':round(proc_sum/frames,3) if frames else None}
+        (out/'summary.json').write_text(json.dumps(summary,indent=2))
+        print(json.dumps(summary,indent=2))
+
+
+if __name__ == '__main__':
+    main()
